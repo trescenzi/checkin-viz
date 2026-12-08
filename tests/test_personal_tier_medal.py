@@ -32,10 +32,10 @@ class PersonalTierFeedbackTests(unittest.IsolatedAsyncioTestCase):
             await submission.send_checkin_feedback(message, "T12", saved)
         return message
 
-    async def test_first_record_uses_saved_owner_and_tier(self):
+    async def test_first_record_uses_saved_owner_without_showing_tier(self):
         message = await self.feedback()
         message.reply.assert_awaited_once_with(
-            "<@123> earned 🏆 __**Highest Ever Personal Tier**__ with a T12 check-in!"
+            "<@123> earned 🏆 __**Highest Ever Personal Tier**__!"
         )
         message.add_reaction.assert_any_await("🏆")
         self.assertNotIn("999", message.reply.call_args.args[0])
@@ -59,7 +59,7 @@ class PersonalTierFeedbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_personal_record_and_other_medals_share_one_reply(self):
         other = NS(
             checkin_id=42, discord_id="123", medal_name="highest_tier_week", medal_emoji="💪",
-            stolen_checkin_challenger_name=None, stolen_discord_id=None,
+            stolen_checkin_challenger_name=None, stolen_discord_id=None, checkin_tier="T12",
         )
         message = await self.feedback(extra=[other])
         message.reply.assert_awaited_once()

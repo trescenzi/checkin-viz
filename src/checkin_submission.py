@@ -7,7 +7,7 @@ from base_queries import challenger_by_discord_id, get_current_challenge_week, i
 from helpers import fetchone, with_psycopg
 import medals
 import medal_log
-from medal_roundup import should_suppress_medal_announcements, describe_medal
+from medal_roundup import format_medal_display, should_suppress_medal_announcements
 from medal_constants import PERSONAL_TIER_MEDALS, SILENT_MEDALS
 
 
@@ -74,23 +74,21 @@ async def send_checkin_feedback(message, tier, saved):
         personal_messages = []
 
         for medal in relevant_medals:
-            nice_name = describe_medal(medal.medal_name)
-            emoji = medal.medal_emoji or ""
-            medal_display = f"{emoji} __**{nice_name}**__".strip()
-
             if medal.medal_name in PERSONAL_TIER_MEDALS:
+                medal_display = format_medal_display(medal.medal_name, medal.medal_emoji)
                 period = getattr(medal, "personal_period_label", None)
-                if period:
+                if period and (
+                    medal.medal_name != "highest_tier_personal_season"
+                    or medal.personal_previous_tier is None
+                ):
                     medal_display += f" ({period})"
-                record_message = (
-                    f"<@{medal.discord_id}> earned {medal_display} "
-                    f"with a {medal.checkin_tier} check-in"
-                )
+                record_message = f"<@{medal.discord_id}> earned {medal_display}"
                 if medal.personal_previous_tier is not None:
                     previous_date = medal.personal_previous_date
                     date_text = f"{previous_date:%B} {previous_date.day}, {previous_date:%Y}"
                     record_message += (
-                        f", exceeding their {medal.personal_previous_tier} "
+                        f" with a {medal.checkin_tier} check-in, "
+                        f"exceeding their {medal.personal_previous_tier} "
                         f"check-in on {date_text}"
                     )
                 personal_messages.append(record_message + "!")
@@ -108,7 +106,9 @@ async def send_checkin_feedback(message, tier, saved):
                 # Earned (no previous holder or invalid steal data)
                 key = (medal.discord_id, "earned", None)
 
-            grouped_medals[key].append(medal_display)
+            grouped_medals[key].append(
+                format_medal_display(medal.medal_name, medal.medal_emoji)
+            )
 
         # Format grouped messages
         # Sort so earned messages come before stolen/still_holds messages
